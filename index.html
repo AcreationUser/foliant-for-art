@@ -164,6 +164,25 @@ button { cursor: pointer; }
 /* CONN MODAL */
 #conn-modal-body .f-group { margin-bottom: 12px; }
 
+/* DRAG */
+.drag-ghost { opacity: 0.35; pointer-events: none; }
+.drag-over-before { box-shadow: inset 0 3px 0 #C4A35A; }
+.drag-over-after  { box-shadow: inset 0 -3px 0 #C4A35A; }
+.drag-clone {
+  position: fixed; z-index: 999; pointer-events: none;
+  opacity: 0.88; box-shadow: 0 8px 32px #000a;
+  transform: scale(1.03);
+}
+
+/* TAG CHIPS */
+.tag-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 10px; letter-spacing: 0.8px; padding: 2px 8px;
+  border-radius: 2px; border: 1px solid; cursor: default;
+}
+.tag-chip-del { background: none; border: none; cursor: pointer; font-size: 11px; line-height: 1; padding: 0; opacity: 0.6; }
+.tag-chip-del:hover { opacity: 1; }
+
 /* EXPORT */
 #export-bar {
   display: flex; gap: 5px; align-items: center;
@@ -204,7 +223,10 @@ button { cursor: pointer; }
 <div id="tab-chars" class="tab-content active">
   <div class="sec-header">
     <div><div class="sec-sub">Раздел</div><div class="sec-title">Персонажи</div></div>
-    <button class="btn-blue" onclick="openCharModal()">+ Добавить</button>
+    <div style="display:flex;gap:8px">
+      <button class="btn-ghost" onclick="openTagManager()" style="font-size:12px">Метки</button>
+      <button class="btn-blue" onclick="openCharModal()">+ Добавить</button>
+    </div>
   </div>
   <div class="search-row">
     <input class="search-input" id="char-search" placeholder="Поиск..." oninput="renderChars()">
@@ -221,6 +243,10 @@ button { cursor: pointer; }
       <option value="1">Том 1</option><option value="2">Том 2</option><option value="3">Том 3</option>
       <option value="4">Том 4</option><option value="5">Том 5</option><option value="6">Том 6</option>
       <option value="7">Том 7</option>
+    </select>
+    <select class="filter-select" id="char-sort" onchange="renderChars()" style="max-width:100px">
+      <option value="manual">Вручную</option>
+      <option value="az">А–Я</option>
     </select>
   </div>
   <div id="char-grid"></div>
@@ -241,6 +267,10 @@ button { cursor: pointer; }
       <option value="all">Все типы</option>
       <option value="city">Город</option><option value="region">Регион</option>
       <option value="building">Здание</option><option value="natural">Природа</option><option value="other">Другое</option>
+    </select>
+    <select class="filter-select" id="loc-sort" onchange="renderLocs()" style="max-width:100px">
+      <option value="manual">Вручную</option>
+      <option value="az">А–Я</option>
     </select>
   </div>
   <div id="loc-list"></div>
@@ -266,12 +296,49 @@ button { cursor: pointer; }
   <div id="conn-toolbar">
     <span>Схема связей</span>
     <button class="btn-red" onclick="openConnModal()" style="font-size:12px;padding:6px 14px">+ Связь</button>
-    <button class="btn-ghost" onclick="resetLayout()" style="font-size:11px;padding:5px 12px">Упорядочить</button>
+    <button class="btn-ghost" onclick="resetLayout()" style="font-size:11px;padding:5px 12px">Сбросить позиции</button>
     <button class="btn-ghost" onclick="openConnDeleteModal()" style="font-size:11px;padding:5px 12px">Удалить связь</button>
+    <button class="btn-ghost" onclick="openConnNotes()" style="font-size:11px;padding:5px 12px">Заметки</button>
     <span id="conn-count" style="margin-left:auto"></span>
   </div>
   <canvas id="conn-canvas"></canvas>
   <div id="conn-hint">Перетаскивай узлы · Скролл для зума</div>
+</div>
+
+<!-- TAG MANAGER MODAL -->
+<div class="modal-overlay" id="tag-modal">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header">
+      <div class="modal-title">Метки персонажей</div>
+      <button class="modal-close" onclick="closeModal('tag-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="tag-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px"></div>
+      <div style="border-top:1px solid #1a1f2a;padding-top:14px">
+        <div style="font-size:10px;color:#5A6878;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:10px">Новая метка</div>
+        <input class="f-input" id="tm-name" placeholder="Название метки..." style="margin-bottom:10px">
+        <div style="font-size:10px;color:#5A6878;letter-spacing:1px;text-transform:uppercase;margin-bottom:7px">Цвет</div>
+        <div id="tm-palette" style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px"></div>
+        <input type="hidden" id="tm-color" value="#C4A35A">
+        <button class="btn-gold" style="width:100%" onclick="saveTag()">+ Создать метку</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CHAR VIEW MODAL -->
+<div class="modal-overlay" id="char-view-modal">
+  <div class="modal" style="max-width:580px">
+    <div class="modal-header">
+      <div class="modal-title" id="cvm-title">Персонаж</div>
+      <button class="modal-close" onclick="closeModal('char-view-modal')">✕</button>
+    </div>
+    <div class="modal-body" id="cvm-body"></div>
+    <div class="modal-footer" style="flex-wrap:wrap;gap:8px">
+      <button class="btn-danger" id="cvm-delete-btn" onclick="deleteCharFromView()" style="display:none">Удалить</button>
+      <button class="btn-blue" onclick="editCharFromView()" style="margin-left:auto">Редактировать</button>
+    </div>
+  </div>
 </div>
 
 <!-- CHARACTER MODAL -->
@@ -363,7 +430,7 @@ button { cursor: pointer; }
         <textarea class="f-textarea" id="cf-personality" placeholder="Черты характера, поведение..."></textarea>
       </div>
       <div class="f-group">
-        <label class="f-label">Цвет метки (HEX)</label>
+        <label class="f-label">Цвет персонажа</label>
         <div style="display:flex;gap:8px;align-items:center">
           <input class="f-input" id="cf-color" placeholder="#C4A35A" style="flex:1">
           <div id="cf-color-preview" style="width:32px;height:32px;border:1px solid #1e2530;flex-shrink:0"></div>
@@ -371,8 +438,18 @@ button { cursor: pointer; }
         <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap" id="color-presets"></div>
       </div>
       <div class="f-group">
-        <label class="f-label">Аватар (URL изображения)</label>
-        <input class="f-input" id="cf-avatar" placeholder="https://...">
+        <label class="f-label">Метки</label>
+        <div id="cf-tags-row" style="display:flex;flex-wrap:wrap;gap:6px;min-height:28px"></div>
+      </div>
+      <div class="f-group">
+        <label class="f-label">Фото персонажа</label>
+        <div style="display:flex;align-items:center;gap:14px;margin-top:4px">
+          <div id="cf-avatar-preview" style="width:64px;height:64px;border-radius:50%;background:#1a1f2a;border:1.5px solid #1e2530;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#3a4555;font-size:26px;flex-shrink:0">?</div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <label class="btn-ghost" style="cursor:pointer;display:inline-block;text-align:center">Выбрать фото<input type="file" id="cf-avatar-input" accept="image/*" style="display:none" onchange="handleCharAvatarChange(event)"></label>
+            <button class="btn-ghost" style="font-size:11px;color:#7a3333;border-color:#2a1515" onclick="clearCharAvatar()">✕ Удалить фото</button>
+          </div>
+        </div>
       </div>
     </div>
     <div class="modal-footer">
@@ -421,6 +498,16 @@ button { cursor: pointer; }
       <div class="f-group">
         <label class="f-label">Цвет метки</label>
         <input class="f-input" id="lf-color" placeholder="#5A9BC4">
+      </div>
+      <div class="f-group">
+        <label class="f-label">Фото локации</label>
+        <div style="display:flex;align-items:center;gap:14px;margin-top:4px">
+          <div id="lf-avatar-preview" style="width:64px;height:48px;border-radius:4px;background:#1a1f2a;border:1.5px solid #1e2530;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#3a4555;font-size:22px;flex-shrink:0">🗺</div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <label class="btn-ghost" style="cursor:pointer;display:inline-block;text-align:center">Выбрать фото<input type="file" id="lf-avatar-input" accept="image/*" style="display:none" onchange="handleLocAvatarChange(event)"></label>
+            <button class="btn-ghost" style="font-size:11px;color:#7a3333;border-color:#2a1515" onclick="clearLocAvatar()">✕ Удалить фото</button>
+          </div>
+        </div>
       </div>
     </div>
     <div class="modal-footer">
@@ -477,11 +564,11 @@ button { cursor: pointer; }
     </div>
     <div class="modal-body" id="conn-modal-body">
       <div class="f-group">
-        <label class="f-label">Персонаж A</label>
+        <label class="f-label">От кого (A →)</label>
         <select class="f-select" id="conn-a"></select>
       </div>
       <div class="f-group">
-        <label class="f-label">Персонаж B</label>
+        <label class="f-label">К кому (→ B)</label>
         <select class="f-select" id="conn-b"></select>
       </div>
       <div class="f-group">
@@ -525,10 +612,82 @@ button { cursor: pointer; }
   </div>
 </div>
 
+<!-- CONN NOTES MODAL -->
+<div class="modal-overlay" id="conn-notes-modal">
+  <div class="modal" style="max-width:540px">
+    <div class="modal-header">
+      <div class="modal-title">Заметки по связям</div>
+      <button class="modal-close" onclick="closeModal('conn-notes-modal')">✕</button>
+    </div>
+    <div class="modal-body" id="conn-notes-body" style="display:flex;flex-direction:column;gap:12px"></div>
+    <div class="modal-footer">
+      <div style="margin-left:auto">
+        <button class="btn-ghost" onclick="closeModal('conn-notes-modal')">Закрыть</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
 // ── DATA ──────────────────────────────────────────────
-const SK = { chars: 'bible-chars', locs: 'bible-locs', bible: 'bible-sections', conns: 'bible-conns', nodes: 'bible-nodes' };
-let chars = [], locs = [], bibleSecs = [], conns = [], nodePos = {};
+const SK = { chars: 'bible-chars', locs: 'bible-locs', bible: 'bible-sections', conns: 'bible-conns', nodes: 'bible-nodes', tags: 'bible-tags' };
+
+// ── INDEXEDDB (images) ────────────────────────────────
+let _idb = null;
+function getDB() {
+  if (_idb) return Promise.resolve(_idb);
+  return new Promise((res, rej) => {
+    const req = indexedDB.open('foliant-media', 1);
+    req.onupgradeneeded = e => e.target.result.createObjectStore('images');
+    req.onsuccess = e => { _idb = e.target.result; res(_idb); };
+    req.onerror = rej;
+  });
+}
+async function idbSet(key, blob) {
+  const db = await getDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction('images', 'readwrite');
+    tx.objectStore('images').put(blob, key);
+    tx.oncomplete = res; tx.onerror = rej;
+  });
+}
+async function idbGet(key) {
+  const db = await getDB();
+  return new Promise(res => {
+    const req = db.transaction('images').objectStore('images').get(key);
+    req.onsuccess = () => res(req.result || null);
+    req.onerror = () => res(null);
+  });
+}
+async function idbDel(key) {
+  const db = await getDB();
+  return new Promise(res => {
+    const tx = db.transaction('images', 'readwrite');
+    tx.objectStore('images').delete(key);
+    tx.oncomplete = res; tx.onerror = res;
+  });
+}
+function compressImage(file, maxSize = 700) {
+  return new Promise(res => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob(blob => res(blob), 'image/jpeg', 0.82);
+    };
+    img.onerror = () => res(null);
+    img.src = url;
+  });
+}
+// pending image blobs before save
+let pendingCharImg = null; // { blob } or null
+let pendingLocImg  = null;
+let chars = [], locs = [], bibleSecs = [], conns = [], nodePos = {}, tags = [];
 
 function loadAll() {
   try { chars      = JSON.parse(localStorage.getItem(SK.chars))   || []; } catch { chars = []; }
@@ -536,6 +695,7 @@ function loadAll() {
   try { bibleSecs  = JSON.parse(localStorage.getItem(SK.bible))   || []; } catch { bibleSecs = []; }
   try { conns      = JSON.parse(localStorage.getItem(SK.conns))   || []; } catch { conns = []; }
   try { nodePos    = JSON.parse(localStorage.getItem(SK.nodes))   || {}; } catch { nodePos = {}; }
+  try { tags       = JSON.parse(localStorage.getItem(SK.tags))    || []; } catch { tags = []; }
 }
 function saveData(key, data) { try { localStorage.setItem(key, JSON.stringify(data)); } catch {} }
 
@@ -546,7 +706,7 @@ const ROLES = [
   { id: 'mentioned',  label: 'Упоминаемый',      color: '#9B5AC4', bg: '#1e0f2a' },
   { id: 'historical', label: 'Исторический',     color: '#8A7A6A', bg: '#201a14' },
 ];
-const COLORS = ['#C4A35A','#5A9BC4','#C46A5A','#5AC47A','#9B5AC4','#5AC4B8','#C45A5A','#6B7A8D'];
+const COLORS = ['#C4A35A','#B07050','#C4A080','#6A8A5A','#C4605A','#8A3A3A','#6A2A40','#C47A90','#8A3A5A','#9A7A9A','#7A5A8A','#5A9BC4','#5A6A9A','#5A8A8A','#5AC4B8','#8A8A90'];
 const LOC_TYPES = { city:'Город', region:'Регион', building:'Здание', natural:'Природа', other:'Другое' };
 
 function getRole(id) { return ROLES.find(r => r.id === id) || ROLES[2]; }
@@ -554,7 +714,7 @@ function uid() { return Date.now().toString(36) + Math.random().toString(36).sli
 
 // ── TAB ───────────────────────────────────────────────
 function switchTab(t) {
-  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active', ['chars','locs','bible','conn'][i]===t));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab===t));
   document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
   document.getElementById('tab-'+t).classList.add('active');
   if (t==='conn') { setTimeout(initCanvas, 50); }
@@ -572,35 +732,54 @@ function renderChars() {
   const q = document.getElementById('char-search').value.toLowerCase();
   const rf = document.getElementById('char-role-filter').value;
   const vf = document.getElementById('char-vol-filter').value;
-  let list = chars
+  var list = chars
     .filter(c => !q || c.name.toLowerCase().includes(q))
     .filter(c => rf==='all' || c.role===rf)
     .filter(c => vf==='all' || (c.tomes||'').split(',').map(s=>s.trim()).includes(vf));
+  const sort = document.getElementById('char-sort')?.value || 'manual';
+  if (sort === 'az') list = list.slice().sort((a,b) => (a.name||'').localeCompare(b.name||'', 'ru'));
   const grid = document.getElementById('char-grid');
   if (!list.length) { grid.innerHTML = `<div style="color:#3a4555;padding:40px 0;text-align:center;font-size:14px;grid-column:1/-1">${chars.length?'Ничего не найдено':'Добавь первого персонажа →'}</div>`; return; }
   grid.innerHTML = list.map(c => {
     const role = getRole(c.role);
     const initials = (c.name||'?').slice(0,1).toUpperCase();
     const avatarColor = c.color || role.color;
-    const avatarHtml = c.avatar
-      ? `<img src="${c.avatar}" onerror="this.parentNode.innerHTML='${initials}'">`
-      : initials;
-    return `<div class="char-card" onclick="openCharModal('${c.id}')">
+    const charTags = (c.tags||[]).map(tid => tags.find(t=>t.id===tid)).filter(Boolean);
+    const tagsHtml = charTags.map(t=>`<span class="tag-chip" style="color:${t.color};border-color:${t.color}44;background:${t.color}14">${t.name}</span>`).join('');
+    return `<div class="char-card" data-char-id="${c.id}" onclick="openCharView('${c.id}')">
       <div class="char-card-top">
-        <div class="char-avatar" style="background:${avatarColor}22;color:${avatarColor};border:1.5px solid ${avatarColor}44">${avatarHtml}</div>
-        <div>
+        <div class="char-avatar" data-img-id="char_${c.id}" style="background:${avatarColor}22;color:${avatarColor};border:1.5px solid ${avatarColor}44">${initials}</div>
+        <div style="min-width:0">
           <div class="char-name">${c.name||'Без имени'}</div>
-          <span class="char-role-badge" style="color:${role.color};background:${role.bg}">${role.label}</span>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-top:3px">
+            <span class="char-role-badge" style="color:${role.color};background:${role.bg}">${role.label}</span>
+            ${tagsHtml}
+          </div>
         </div>
       </div>
       <div class="char-meta">
         ${c.race?`<div>Раса: ${c.race}</div>`:''}
         ${c.status?`<div>${c.status}</div>`:''}
-        ${c.location?`<div>📍 ${c.location}</div>`:''}
+        ${c.mbti?`<div>Тип: ${c.mbti}</div>`:''}
       </div>
       ${c.tomes?`<div class="char-tomes">Тома: ${c.tomes}</div>`:''}
     </div>`;
   }).join('');
+  loadImagesForElements('[data-img-id]');
+  initDragSort(grid, 'char-card', 'data-char-id', chars, SK.chars, renderChars);
+}
+
+async function loadImagesForElements(selector) {
+  const els = document.querySelectorAll(selector);
+  for (const el of els) {
+    const key = el.dataset.imgId;
+    if (!key) continue;
+    const blob = await idbGet(key);
+    if (blob) {
+      const url = URL.createObjectURL(blob);
+      el.innerHTML = `<img src="${url}" style="width:100%;height:100%;object-fit:cover">`;
+    }
+  }
 }
 
 function renderRoleBtns() {
@@ -610,6 +789,226 @@ function renderRoleBtns() {
   }).join('');
 }
 function setCharRole(r) { charRole=r; renderRoleBtns(); }
+
+// ── CHAR VIEW (READ-ONLY) ─────────────────────────────
+var viewingCharId = null;
+
+function openCharView(id) {
+  viewingCharId = id;
+  const c = chars.find(x=>x.id===id); if (!c) return;
+  const role = getRole(c.role);
+  const avatarColor = c.color || role.color;
+  const charTags = (c.tags||[]).map(tid => tags.find(t=>t.id===tid)).filter(Boolean);
+
+  document.getElementById('cvm-title').textContent = c.name || 'Без имени';
+  document.getElementById('cvm-delete-btn').style.display = 'block';
+
+  function row(label, val) {
+    if (!val) return '';
+    return `<div style="margin-bottom:10px"><span style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#5A6878">${label}</span><div style="margin-top:4px;font-size:13px;color:#d4cfc8;line-height:1.7;white-space:pre-wrap">${val}</div></div>`;
+  }
+
+  var body = `
+    <div style="display:flex;align-items:flex-start;gap:16px;margin-bottom:20px;padding-bottom:18px;border-bottom:1px solid #1a1f2a">
+      <div id="cvm-avatar" data-img-id="char_${id}" style="width:72px;height:72px;border-radius:50%;background:${avatarColor}22;color:${avatarColor};border:2px solid ${avatarColor}55;display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0;overflow:hidden">${(c.name||'?').slice(0,1).toUpperCase()}</div>
+      <div>
+        <div style="font-size:20px;color:#e8e0d5;margin-bottom:6px">${c.name||'Без имени'}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+          <span class="char-role-badge" style="color:${role.color};background:${role.bg}">${role.label}</span>
+          ${charTags.map(t=>`<span class="tag-chip" style="color:${t.color};border-color:${t.color}44;background:${t.color}14">${t.name}</span>`).join('')}
+        </div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 20px">
+      ${row('Раса', c.race)}
+      ${row('Тип личности', c.mbti)}
+      ${row('Дата рождения', c.birth ? c.birth + (c.age?' ('+c.age+' лет)':'') : c.age ? c.age+' лет' : '')}
+      ${row('Статус / Должность', c.status)}
+      ${row('Семейное положение', c.family)}
+      ${row('Место рождения', c.birthplace)}
+      ${row('Нынешняя локация', c.location)}
+      ${row('Первое появление', c.firstapp)}
+      ${row('Тома присутствия', c.tomes)}
+    </div>
+    ${c.appearance||c.build||c.height||c.weight ? `<div style="margin-top:14px;padding-top:14px;border-top:1px solid #1a1f2a"><div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#3a4555;margin-bottom:10px">Внешность</div>${row('Описание',c.appearance)}${row('Параметры',[c.build,c.height?c.height+' см':'',c.weight?c.weight+' кг':''].filter(Boolean).join(' · '))}</div>` : ''}
+    ${c.personality ? `<div style="margin-top:14px;padding-top:14px;border-top:1px solid #1a1f2a"><div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#3a4555;margin-bottom:10px">Психология</div>${row('Характер',c.personality)}</div>` : ''}
+  `;
+
+  document.getElementById('cvm-body').innerHTML = body;
+  document.getElementById('char-view-modal').classList.add('active');
+  // Load avatar
+  idbGet('char_'+id).then(blob => {
+    if (blob) {
+      var el = document.getElementById('cvm-avatar');
+      if (el) { var url = URL.createObjectURL(blob); el.innerHTML = `<img src="${url}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`; }
+    }
+  });
+}
+
+function editCharFromView() {
+  closeModal('char-view-modal');
+  openCharModal(viewingCharId);
+}
+
+function deleteCharFromView() {
+  if (!viewingCharId) return;
+  idbDel('char_'+viewingCharId);
+  chars = chars.filter(c=>c.id!==viewingCharId);
+  conns = conns.filter(c=>c.a!==viewingCharId && c.b!==viewingCharId);
+  saveData(SK.chars, chars); saveData(SK.conns, conns);
+  closeModal('char-view-modal'); renderChars(); updateConnCanvas();
+}
+
+// ── TAG MANAGER ───────────────────────────────────────
+const TAG_PALETTE = [
+  '#C4A35A','#B07050','#C4A080','#6A8A5A',
+  '#C4605A','#8A3A3A','#6A2A40','#C47A90',
+  '#8A3A5A','#9A7A9A','#7A5A8A','#5A9BC4',
+  '#5A6A9A','#5A8A8A','#5AC4B8','#8A8A90'
+];
+var tmSelectedColor = '#C4A35A';
+
+function openTagManager() {
+  renderTagList();
+  document.getElementById('tm-name').value = '';
+  tmSelectedColor = TAG_PALETTE[0];
+  document.getElementById('tm-color').value = tmSelectedColor;
+  var pal = document.getElementById('tm-palette');
+  pal.innerHTML = TAG_PALETTE.map(c =>
+    `<button onclick="selectTagColor('${c}')" id="tmpal_${c.replace('#','')}" style="
+      width:28px;height:28px;background:${c};border:2px solid ${c===tmSelectedColor?'#fff':'transparent'};
+      cursor:pointer;border-radius:3px;transition:border-color 0.1s;flex-shrink:0
+    "></button>`
+  ).join('');
+  document.getElementById('tag-modal').classList.add('active');
+}
+
+function selectTagColor(c) {
+  tmSelectedColor = c;
+  document.getElementById('tm-color').value = c;
+  document.querySelectorAll('#tm-palette button').forEach(b => {
+    b.style.borderColor = b.style.background === c ? '#fff' : 'transparent';
+  });
+  // re-render to get correct selection highlight
+  document.getElementById('tm-palette').innerHTML = TAG_PALETTE.map(col =>
+    `<button onclick="selectTagColor('${col}')" style="
+      width:28px;height:28px;background:${col};border:2px solid ${col===c?'#fff':'transparent'};
+      cursor:pointer;border-radius:3px;transition:border-color 0.1s;flex-shrink:0
+    "></button>`
+  ).join('');
+}
+
+function openConnNotes() {
+  var el = document.getElementById('conn-notes-body');
+  if (!conns.length) {
+    el.innerHTML = `<div style="color:#3a4555;padding:20px 0;text-align:center;font-size:13px;font-style:italic">Связей пока нет</div>`;
+  } else {
+    el.innerHTML = conns.map(conn => {
+      var ca = chars.find(x=>x.id===conn.a);
+      var cb = chars.find(x=>x.id===conn.b);
+      var col = conn.color || '#5A6878';
+      return `<div style="background:#0d0f14;border:1px solid #1a1f2a;border-left:3px solid ${col};padding:12px 14px">
+        <div style="font-size:12px;color:#d4cfc8;margin-bottom:8px">
+          <span style="color:${col}">${ca?.name||'?'}</span>
+          <span style="color:#3a4555;margin:0 6px">→</span>
+          <span style="color:${col}">${cb?.name||'?'}</span>
+          ${conn.type?`<span style="font-size:11px;color:#5A6878;margin-left:8px">${conn.type}</span>`:''}
+        </div>
+        <textarea
+          placeholder="Заметка..."
+          oninput="saveConnNote('${conn.id}', this.value)"
+          style="width:100%;background:#12151c;border:1px solid #1e2530;color:#8898aa;padding:7px;font-size:12px;font-family:Georgia,serif;line-height:1.6;resize:vertical;min-height:60px;outline:none"
+        >${conn.note||''}</textarea>
+      </div>`;
+    }).join('');
+  }
+  document.getElementById('conn-notes-modal').classList.add('active');
+}
+
+function renderConnNotes() {} // kept for compat
+
+function saveConnNote(id, text) {
+  conns = conns.map(c => c.id===id ? Object.assign({}, c, {note: text}) : c);
+  saveData(SK.conns, conns);
+}
+
+function renderTagList() {
+  const el = document.getElementById('tag-list');
+  if (!tags.length) { el.innerHTML = `<div style="color:#3a4555;font-size:13px;font-style:italic">Меток пока нет</div>`; return; }
+  el.innerHTML = tags.map(t => `
+    <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:#0d0f14;border:1px solid #1a1f2a">
+      <div style="width:14px;height:14px;border-radius:2px;background:${t.color};flex-shrink:0"></div>
+      <span style="flex:1;font-size:13px;color:#d4cfc8">${t.name}</span>
+      <button class="btn-danger" style="padding:3px 10px;font-size:11px" onclick="deleteTag('${t.id}')">Удалить</button>
+    </div>
+  `).join('');
+}
+
+function saveTag() {
+  const name = document.getElementById('tm-name').value.trim();
+  if (!name) return;
+  tags.push({ id: uid(), name, color: tmSelectedColor });
+  saveData(SK.tags, tags);
+  document.getElementById('tm-name').value = '';
+  renderTagList();
+  // Re-init palette
+  document.getElementById('tm-palette').innerHTML = TAG_PALETTE.map(col =>
+    `<button onclick="selectTagColor('${col}')" style="
+      width:28px;height:28px;background:${col};border:2px solid ${col===tmSelectedColor?'#fff':'transparent'};
+      cursor:pointer;border-radius:3px;flex-shrink:0
+    "></button>`
+  ).join('');
+}
+
+function deleteTag(id) {
+  tags = tags.filter(t=>t.id!==id);
+  // remove from all chars
+  chars = chars.map(c => ({ ...c, tags: (c.tags||[]).filter(tid=>tid!==id) }));
+  saveData(SK.tags, tags);
+  saveData(SK.chars, chars);
+  renderTagList();
+  renderChars();
+}
+
+// ── CHAR TAG ASSIGNMENT ───────────────────────────────
+var editingCharTags = [];
+
+function renderCharTagAssign() {
+  const el = document.getElementById('cf-tags-row');
+  if (!el) return;
+  if (!tags.length) { el.innerHTML = `<span style="font-size:12px;color:#3a4555;font-style:italic">Создай метки через кнопку «Метки» в разделе</span>`; return; }
+  el.innerHTML = tags.map(t => {
+    const on = editingCharTags.includes(t.id);
+    return `<button onclick="toggleCharTag('${t.id}')" style="
+      font-size:11px;padding:3px 10px;cursor:pointer;font-family:inherit;
+      background:${on?t.color+'22':'transparent'};
+      border:1px solid ${on?t.color:t.color+'44'};
+      color:${on?t.color:t.color+'88'};
+      border-radius:2px; transition:all 0.15s;
+    ">${t.name}</button>`;
+  }).join('');
+}
+
+function toggleCharTag(id) {
+  if (editingCharTags.includes(id)) editingCharTags = editingCharTags.filter(x=>x!==id);
+  else editingCharTags.push(id);
+  renderCharTagAssign();
+}
+
+async function handleCharAvatarChange(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const blob = await compressImage(file);
+  if (!blob) return;
+  pendingCharImg = blob;
+  const url = URL.createObjectURL(blob);
+  const preview = document.getElementById('cf-avatar-preview');
+  preview.innerHTML = `<img src="${url}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`;
+}
+function clearCharAvatar() {
+  pendingCharImg = 'delete';
+  document.getElementById('cf-avatar-preview').innerHTML = '?';
+  document.getElementById('cf-avatar-input').value = '';
+}
 
 function renderColorPresets() {
   document.getElementById('color-presets').innerHTML = COLORS.map(c =>
@@ -627,27 +1026,50 @@ document.addEventListener('input', e => {
 
 function openCharModal(id) {
   editingCharId = id || null;
+  pendingCharImg = null;
   const c = id ? chars.find(x=>x.id===id) : null;
   charRole = c?.role || 'main';
+  editingCharTags = c ? [...(c.tags||[])] : [];
   document.getElementById('char-modal-title').textContent = c ? 'Редактировать персонажа' : 'Новый персонаж';
   document.getElementById('char-delete-btn').style.display = c ? 'block' : 'none';
-  ['name','birth','age','race','mbti','status','family','birthplace','location','firstapp','tomes','appearance','build','height','weight','personality','color','avatar']
+  ['name','birth','age','race','mbti','status','family','birthplace','location','firstapp','tomes','appearance','build','height','weight','personality','color']
     .forEach(k => { const el = document.getElementById('cf-'+k); if(el) el.value = c?.[k]||''; });
   document.getElementById('cf-color-preview').style.background = c?.color || '';
+  document.getElementById('cf-avatar-input').value = '';
+  renderCharTagAssign();
+  // Load avatar preview from IDB
+  const preview = document.getElementById('cf-avatar-preview');
+  preview.innerHTML = '?';
+  if (id) {
+    idbGet('char_'+id).then(blob => {
+      if (blob) {
+        const url = URL.createObjectURL(blob);
+        preview.innerHTML = `<img src="${url}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`;
+      }
+    });
+  }
   renderRoleBtns();
   renderColorPresets();
   document.getElementById('char-modal').classList.add('active');
 }
 
-function saveChar() {
+async function saveChar() {
   const name = document.getElementById('cf-name').value.trim();
   if (!name) return;
-  const data = { id: editingCharId||uid(), role: charRole };
-  ['name','birth','age','race','mbti','status','family','birthplace','location','firstapp','tomes','appearance','build','height','weight','personality','color','avatar']
+  const data = { id: editingCharId||uid(), role: charRole, tags: [...editingCharTags] };
+  ['name','birth','age','race','mbti','status','family','birthplace','location','firstapp','tomes','appearance','build','height','weight','personality','color']
     .forEach(k => { data[k] = document.getElementById('cf-'+k)?.value?.trim()||''; });
   if (editingCharId) chars = chars.map(c=>c.id===editingCharId?data:c);
   else chars.push(data);
   saveData(SK.chars, chars);
+  // Save image if selected
+  if (pendingCharImg === 'delete') {
+    await idbDel('char_'+data.id);
+  } else if (pendingCharImg) {
+    await idbSet('char_'+data.id, pendingCharImg);
+  }
+  pendingCharImg = null;
+  invalidateCanvasCache();
   closeModal('char-modal');
   renderChars();
   updateConnCanvas();
@@ -655,6 +1077,7 @@ function saveChar() {
 
 function deleteChar() {
   if (!editingCharId) return;
+  idbDel('char_'+editingCharId);
   chars = chars.filter(c=>c.id!==editingCharId);
   conns = conns.filter(c=>c.a!==editingCharId && c.b!==editingCharId);
   saveData(SK.chars, chars); saveData(SK.conns, conns);
@@ -682,6 +1105,8 @@ function renderLocs() {
     (tf==='all' || l.type===tf) &&
     (cf==='all' || l.country===cf)
   );
+  const locSort = document.getElementById('loc-sort')?.value || 'manual';
+  if (locSort === 'az') list = list.slice().sort((a,b) => (a.name||'').localeCompare(b.name||'', 'ru'));
 
   // Group by country
   const grouped = {};
@@ -699,19 +1124,25 @@ function renderLocs() {
       <div style="font-size:10px;letter-spacing:2px;color:#4a5568;text-transform:uppercase;padding:6px 0;border-bottom:1px solid #1a1f2a;margin-bottom:8px">${country}</div>
       ${items.map(l => {
         const col = l.color||'#5A9BC4';
-        return `<div class="loc-card" style="border-left-color:${col}" onclick="openLocModal('${l.id}')">
-          <div>
-            <div class="loc-name">${l.name}</div>
-            <div class="loc-type">${LOC_TYPES[l.type]||l.type}${l.tomes?' · Тома: '+l.tomes:''}</div>
-            ${l.desc?`<div class="loc-desc">${l.desc.slice(0,100)}${l.desc.length>100?'…':''}</div>`:''}
+        return `<div class="loc-card" data-loc-id="${l.id}" style="border-left-color:${col}" onclick="openLocModal('${l.id}')">
+          <div style="display:flex;align-items:center;gap:12px">
+            <div data-img-id="loc_${l.id}" style="width:48px;height:48px;border-radius:4px;background:${col}18;border:1px solid ${col}33;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0">🗺</div>
+            <div>
+              <div class="loc-name">${l.name}</div>
+              <div class="loc-type">${LOC_TYPES[l.type]||l.type}${l.tomes?' · Тома: '+l.tomes:''}</div>
+              ${l.desc?`<div class="loc-desc">${l.desc.slice(0,100)}${l.desc.length>100?'…':''}</div>`:''}
+            </div>
           </div>
         </div>`;
       }).join('')}
     </div>`).join('');
+  loadImagesForElements('[data-img-id]');
+  initDragSort(el, 'loc-card', 'data-loc-id', locs, SK.locs, renderLocs);
 }
 
 function openLocModal(id) {
   editingLocId = id||null;
+  pendingLocImg = null;
   const l = id ? locs.find(x=>x.id===id) : null;
   document.getElementById('loc-modal-title').textContent = l ? 'Редактировать локацию' : 'Новая локация';
   document.getElementById('loc-delete-btn').style.display = l ? 'block' : 'none';
@@ -721,10 +1152,21 @@ function openLocModal(id) {
   document.getElementById('lf-tomes').value = l?.tomes||'';
   document.getElementById('lf-desc').value = l?.desc||'';
   document.getElementById('lf-color').value = l?.color||'';
+  document.getElementById('lf-avatar-input').value = '';
+  const preview = document.getElementById('lf-avatar-preview');
+  preview.innerHTML = '🗺';
+  if (id) {
+    idbGet('loc_'+id).then(blob => {
+      if (blob) {
+        const url = URL.createObjectURL(blob);
+        preview.innerHTML = `<img src="${url}" style="width:100%;height:100%;object-fit:cover">`;
+      }
+    });
+  }
   document.getElementById('loc-modal').classList.add('active');
 }
 
-function saveLoc() {
+async function saveLoc() {
   const name = document.getElementById('lf-name').value.trim();
   if (!name) return;
   const data = { id: editingLocId||uid(), name,
@@ -734,9 +1176,31 @@ function saveLoc() {
     desc: document.getElementById('lf-desc').value.trim(),
     color: document.getElementById('lf-color').value.trim() };
   if (editingLocId) locs = locs.map(l=>l.id===editingLocId?data:l); else locs.push(data);
-  saveData(SK.locs, locs); closeModal('loc-modal'); renderLocs();
+  saveData(SK.locs, locs);
+  if (pendingLocImg === 'delete') {
+    await idbDel('loc_'+data.id);
+  } else if (pendingLocImg) {
+    await idbSet('loc_'+data.id, pendingLocImg);
+  }
+  pendingLocImg = null;
+  closeModal('loc-modal'); renderLocs();
+}
+async function handleLocAvatarChange(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const blob = await compressImage(file);
+  if (!blob) return;
+  pendingLocImg = blob;
+  const url = URL.createObjectURL(blob);
+  const preview = document.getElementById('lf-avatar-preview');
+  preview.innerHTML = `<img src="${url}" style="width:100%;height:100%;object-fit:cover">`;
+}
+function clearLocAvatar() {
+  pendingLocImg = 'delete';
+  document.getElementById('lf-avatar-preview').innerHTML = '🗺';
+  document.getElementById('lf-avatar-input').value = '';
 }
 function deleteLoc() {
+  idbDel('loc_'+editingLocId);
   locs = locs.filter(l=>l.id!==editingLocId);
   saveData(SK.locs, locs); closeModal('loc-modal'); renderLocs();
 }
@@ -808,7 +1272,7 @@ function renderBible() {
   el.innerHTML = list.map(s => {
     const cats = s.cats || (s.cat ? [s.cat] : []);
     return `
-    <div class="bible-section">
+    <div class="bible-section" data-bible-id="${s.id}">
       <div class="bible-sec-header">
         <div>
           <div class="bible-sec-title">${s.title}</div>
@@ -821,6 +1285,7 @@ function renderBible() {
       </div>
     </div>`;
   }).join('');
+  initDragSort(el, 'bible-section', 'data-bible-id', bibleSecs, SK.bible, renderBible);
 }
 
 function openBibleModal(id) {
@@ -853,6 +1318,33 @@ let scale = 1, offsetX = 0, offsetY = 0;
 let dragging = null, dragOffX = 0, dragOffY = 0;
 let isPanning = false, panStartX = 0, panStartY = 0;
 
+// ── CANVAS AVATAR CACHE ───────────────────────────────
+var canvasImgCache = {}; // id → HTMLImageElement | 'loading' | null
+
+function loadCanvasAvatars(callback) {
+  var pending = chars.length;
+  if (!pending) { callback(); return; }
+  chars.forEach(function(c) {
+    if (canvasImgCache[c.id] !== undefined) { if (!--pending) callback(); return; }
+    canvasImgCache[c.id] = 'loading';
+    idbGet('char_' + c.id).then(function(blob) {
+      if (blob) {
+        var url = URL.createObjectURL(blob);
+        var img = new Image();
+        img.onload = function() { canvasImgCache[c.id] = img; if (!--pending) callback(); };
+        img.onerror = function() { canvasImgCache[c.id] = null; if (!--pending) callback(); };
+        img.src = url;
+      } else {
+        canvasImgCache[c.id] = null;
+        if (!--pending) callback();
+      }
+    });
+  });
+}
+
+function invalidateCanvasCache() { canvasImgCache = {}; }
+
+var canvasEventsInit = false;
 function initCanvas() {
   canvas = document.getElementById('conn-canvas');
   ctx = canvas.getContext('2d');
@@ -864,8 +1356,9 @@ function initCanvas() {
   canvas.style.width = canvasW + 'px';
   canvas.style.height = canvasH + 'px';
   ensureNodePositions();
-  drawCanvas();
+  loadCanvasAvatars(function() { drawCanvas(); });
   document.getElementById('conn-count').textContent = `${chars.length} персонажей · ${conns.length} связей`;
+  if (!canvasEventsInit) { canvasEventsInit = true; initCanvasEvents(); }
 }
 
 function ensureNodePositions() {
@@ -897,29 +1390,57 @@ function drawCanvas() {
   ctx.fillStyle = '#0d0f14';
   ctx.fillRect(0,0,canvasW,canvasH);
 
-  // Draw connections
-  conns.forEach(conn => {
+  // Draw connections with arrows
+  conns.forEach((conn, idx) => {
     const a = chars.find(c=>c.id===conn.a);
     const b = chars.find(c=>c.id===conn.b);
     if (!a||!b||!nodePos[a.id]||!nodePos[b.id]) return;
     const pa = worldToScreen(nodePos[a.id].x, nodePos[a.id].y);
     const pb = worldToScreen(nodePos[b.id].x, nodePos[b.id].y);
     const lineColor = conn.color || '#2a3545';
+    const rb = (b.role==='main' ? 24 : b.role==='secondary' ? 18 : 13) * scale;
+
+    // Check if reverse connection exists → offset both
+    const hasReverse = conns.some(c => c.id !== conn.id && c.a === conn.b && c.b === conn.a);
+    const dx = pb.x - pa.x, dy = pb.y - pa.y;
+    const dist = Math.sqrt(dx*dx+dy*dy) || 1;
+    const ux = dx/dist, uy = dy/dist;
+    // Perpendicular offset
+    const offDist = hasReverse ? 9 * Math.min(scale, 1.5) : 0;
+    const ox = -uy * offDist, oy = ux * offDist;
+
+    const ex = pb.x - ux*(rb+6) + ox, ey = pb.y - uy*(rb+6) + oy;
+    const sx = pa.x + ox, sy = pa.y + oy;
+
     ctx.beginPath();
-    ctx.moveTo(pa.x, pa.y);
-    ctx.lineTo(pb.x, pb.y);
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(ex, ey);
     ctx.strokeStyle = lineColor;
-    ctx.lineWidth = conn.color ? 2 : 1.5;
-    ctx.globalAlpha = 0.7;
+    ctx.lineWidth = 1.8;
+    ctx.globalAlpha = 0.75;
     ctx.stroke();
     ctx.globalAlpha = 1;
+
+    // Arrowhead
+    const aSize = 9 * Math.min(scale, 1.5);
+    const angle = Math.atan2(ey - sy, ex - sx);
+    ctx.beginPath();
+    ctx.moveTo(ex, ey);
+    ctx.lineTo(ex - aSize*Math.cos(angle-0.42), ey - aSize*Math.sin(angle-0.42));
+    ctx.lineTo(ex - aSize*Math.cos(angle+0.42), ey - aSize*Math.sin(angle+0.42));
+    ctx.closePath();
+    ctx.fillStyle = lineColor;
+    ctx.globalAlpha = 0.85;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
     // Label
     if (conn.type) {
-      const mx = (pa.x+pb.x)/2, my = (pa.y+pb.y)/2;
+      const mx = (sx+ex)/2, my = (sy+ey)/2;
       ctx.font = `${11*scale}px Georgia`;
-      ctx.fillStyle = conn.color || '#4a5568';
+      ctx.fillStyle = lineColor;
       ctx.textAlign = 'center';
-      ctx.fillText(conn.type, mx, my-5);
+      ctx.fillText(conn.type, mx, my-6);
     }
   });
 
@@ -931,28 +1452,34 @@ function drawCanvas() {
     const color = c.color || role.color;
     const r = (c.role==='main' ? 24 : c.role==='secondary' ? 18 : 13) * scale;
 
-    // Glow
     const grad = ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,r*2);
     grad.addColorStop(0, color+'22');
     grad.addColorStop(1, 'transparent');
     ctx.beginPath(); ctx.arc(p.x,p.y,r*2,0,Math.PI*2);
     ctx.fillStyle = grad; ctx.fill();
 
-    // Circle
     ctx.beginPath(); ctx.arc(p.x,p.y,r,0,Math.PI*2);
     ctx.fillStyle = color+'33'; ctx.fill();
     ctx.strokeStyle = color; ctx.lineWidth = 1.5*scale; ctx.stroke();
 
-    // Initial
-    ctx.font = `${Math.max(r*0.8,10)}px Georgia`;
-    ctx.fillStyle = color;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText((c.name||'?').slice(0,1).toUpperCase(), p.x, p.y);
+    // Avatar image or initial
+    var img = canvasImgCache[c.id];
+    if (img && img !== 'loading') {
+      ctx.save();
+      ctx.beginPath(); ctx.arc(p.x,p.y,r-1.5*scale,0,Math.PI*2); ctx.clip();
+      ctx.drawImage(img, p.x-r, p.y-r, r*2, r*2);
+      ctx.restore();
+    } else {
+      ctx.font = `${Math.max(r*0.8,10)}px Georgia`;
+      ctx.fillStyle = color;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText((c.name||'?').slice(0,1).toUpperCase(), p.x, p.y);
+    }
 
-    // Name label
     ctx.font = `${11*scale}px Georgia`;
     ctx.fillStyle = '#8898aa';
+    ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     ctx.fillText(c.name||'', p.x, p.y + r + 14*scale);
   });
@@ -970,7 +1497,6 @@ function getNodeAt(sx, sy) {
   return null;
 }
 
-canvas && initCanvasEvents();
 function initCanvasEvents() {
   canvas.addEventListener('mousedown', e => {
     const rect = canvas.getBoundingClientRect();
@@ -1187,6 +1713,114 @@ function exportMD() {
   });
 
   download('foliant.md', md, 'text/markdown');
+}
+
+// ── DRAG SORT (long press) ────────────────────────────
+function initDragSort(container, cardClass, idAttr, dataArr, storageKey, renderFn) {
+  var cards = container.querySelectorAll('.' + cardClass);
+  cards.forEach(function(card) {
+    var pressTimer = null;
+    var clone = null;
+    var dragSrc = null;
+
+    function startDrag(clientX, clientY) {
+      dragSrc = card;
+      var rect = card.getBoundingClientRect();
+      clone = card.cloneNode(true);
+      clone.className += ' drag-clone';
+      clone.style.width = rect.width + 'px';
+      clone.style.top = rect.top + 'px';
+      clone.style.left = rect.left + 'px';
+      document.body.appendChild(clone);
+      card.classList.add('drag-ghost');
+    }
+
+    function moveDrag(clientX, clientY) {
+      if (!clone) return;
+      clone.style.top = (clientY - 30) + 'px';
+      clone.style.left = clone.style.left; // keep x fixed
+
+      // Find card under cursor (excluding ghost)
+      var els = document.elementsFromPoint(clientX, clientY);
+      var target = null;
+      for (var i = 0; i < els.length; i++) {
+        if (els[i].classList.contains(cardClass) && els[i] !== dragSrc) { target = els[i]; break; }
+      }
+      container.querySelectorAll('.' + cardClass).forEach(function(c) {
+        c.classList.remove('drag-over-before', 'drag-over-after');
+      });
+      if (target) {
+        var tr = target.getBoundingClientRect();
+        var mid = tr.top + tr.height / 2;
+        target.classList.add(clientY < mid ? 'drag-over-before' : 'drag-over-after');
+      }
+    }
+
+    function endDrag(clientX, clientY) {
+      if (!clone) return;
+      clone.remove(); clone = null;
+      dragSrc && dragSrc.classList.remove('drag-ghost');
+      container.querySelectorAll('.' + cardClass).forEach(function(c) {
+        c.classList.remove('drag-over-before', 'drag-over-after');
+      });
+
+      // Find drop target
+      var els = document.elementsFromPoint(clientX, clientY);
+      var target = null;
+      for (var i = 0; i < els.length; i++) {
+        if (els[i].classList.contains(cardClass) && els[i] !== dragSrc) { target = els[i]; break; }
+      }
+      if (!target || !dragSrc) return;
+
+      var srcId = dragSrc.getAttribute(idAttr);
+      var tgtId = target.getAttribute(idAttr);
+      if (!srcId || !tgtId || srcId === tgtId) return;
+
+      var srcIdx = dataArr.findIndex(function(x) { return x.id === srcId; });
+      var tgtIdx = dataArr.findIndex(function(x) { return x.id === tgtId; });
+      if (srcIdx < 0 || tgtIdx < 0) return;
+
+      var tr = target.getBoundingClientRect();
+      var insertAfter = clientY >= tr.top + tr.height / 2;
+
+      var item = dataArr.splice(srcIdx, 1)[0];
+      var newIdx = dataArr.findIndex(function(x) { return x.id === tgtId; });
+      if (insertAfter) newIdx++;
+      dataArr.splice(newIdx, 0, item);
+      saveData(storageKey, dataArr);
+      renderFn();
+    }
+
+    // Touch: long press to start
+    card.addEventListener('touchstart', function(e) {
+      var t = e.touches[0];
+      pressTimer = setTimeout(function() {
+        pressTimer = null;
+        startDrag(t.clientX, t.clientY);
+      }, 500);
+    }, { passive: true });
+
+    card.addEventListener('touchmove', function(e) {
+      if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; return; }
+      if (!clone) return;
+      e.preventDefault();
+      var t = e.touches[0];
+      moveDrag(t.clientX, t.clientY);
+    }, { passive: false });
+
+    card.addEventListener('touchend', function(e) {
+      if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; return; }
+      if (!clone) return;
+      var t = e.changedTouches[0];
+      endDrag(t.clientX, t.clientY);
+    });
+
+    card.addEventListener('touchcancel', function() {
+      if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+      if (clone) { clone.remove(); clone = null; }
+      dragSrc && dragSrc.classList.remove('drag-ghost');
+    });
+  });
 }
 
 // ── INIT ──────────────────────────────────────────────
