@@ -429,6 +429,27 @@ button { cursor: pointer; }
         <label class="f-label">Характер</label>
         <textarea class="f-textarea" id="cf-personality" placeholder="Черты характера, поведение..."></textarea>
       </div>
+      <div style="font-size:11px;color:#3a4555;letter-spacing:1.5px;text-transform:uppercase;margin:18px 0 10px;padding-bottom:8px;border-bottom:1px solid #1a1f2a">Нарратив</div>
+      <div class="f-group">
+        <label class="f-label">Основной страх</label>
+        <input class="f-input" id="cf-fear" placeholder="Чего боится больше всего...">
+      </div>
+      <div class="f-group">
+        <label class="f-label">Основное желание</label>
+        <input class="f-input" id="cf-desire" placeholder="К чему стремится...">
+      </div>
+      <div class="f-group">
+        <label class="f-label">Самообман</label>
+        <input class="f-input" id="cf-selflie" placeholder="Во что верит о себе неправильно...">
+      </div>
+      <div class="f-group">
+        <label class="f-label">Привычки и жесты</label>
+        <textarea class="f-textarea" id="cf-habits" placeholder="Характерные движения, речевые паттерны..." style="min-height:60px"></textarea>
+      </div>
+      <div class="f-group">
+        <label class="f-label">Биография</label>
+        <textarea class="f-textarea" id="cf-bio" placeholder="Краткая выжимка предыстории..." style="min-height:100px"></textarea>
+      </div>
       <div class="f-group">
         <label class="f-label">Цвет персонажа</label>
         <div style="display:flex;gap:8px;align-items:center">
@@ -832,6 +853,16 @@ function openCharView(id) {
     </div>
     ${c.appearance||c.build||c.height||c.weight ? `<div style="margin-top:14px;padding-top:14px;border-top:1px solid #1a1f2a"><div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#3a4555;margin-bottom:10px">Внешность</div>${row('Описание',c.appearance)}${row('Параметры',[c.build,c.height?c.height+' см':'',c.weight?c.weight+' кг':''].filter(Boolean).join(' · '))}</div>` : ''}
     ${c.personality ? `<div style="margin-top:14px;padding-top:14px;border-top:1px solid #1a1f2a"><div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#3a4555;margin-bottom:10px">Психология</div>${row('Характер',c.personality)}</div>` : ''}
+    ${(c.fear||c.desire||c.selflie||c.habits||c.bio) ? `<div style="margin-top:14px;padding-top:14px;border-top:1px solid #1a1f2a"><div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#3a4555;margin-bottom:10px">Нарратив</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:0 20px">${row('Основной страх',c.fear)}${row('Основное желание',c.desire)}</div>${row('Самообман',c.selflie)}${row('Привычки и жесты',c.habits)}${row('Биография',c.bio)}</div>` : ''}
+    ${c.fear||c.desire||c.selflie||c.habits||c.bio ? `<div style="margin-top:14px;padding-top:14px;border-top:1px solid #1a1f2a"><div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#3a4555;margin-bottom:10px">Нарратив</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 20px">
+        ${row('Основной страх', c.fear)}
+        ${row('Основное желание', c.desire)}
+      </div>
+      ${row('Самообман', c.selflie)}
+      ${row('Привычки и жесты', c.habits)}
+      ${row('Биография', c.bio)}
+    </div>` : ''}
   `;
 
   document.getElementById('cvm-body').innerHTML = body;
@@ -1032,7 +1063,7 @@ function openCharModal(id) {
   editingCharTags = c ? [...(c.tags||[])] : [];
   document.getElementById('char-modal-title').textContent = c ? 'Редактировать персонажа' : 'Новый персонаж';
   document.getElementById('char-delete-btn').style.display = c ? 'block' : 'none';
-  ['name','birth','age','race','mbti','status','family','birthplace','location','firstapp','tomes','appearance','build','height','weight','personality','color']
+  ['name','birth','age','race','mbti','status','family','birthplace','location','firstapp','tomes','appearance','build','height','weight','personality','color','fear','desire','selflie','habits','bio']
     .forEach(k => { const el = document.getElementById('cf-'+k); if(el) el.value = c?.[k]||''; });
   document.getElementById('cf-color-preview').style.background = c?.color || '';
   document.getElementById('cf-avatar-input').value = '';
@@ -1057,7 +1088,7 @@ async function saveChar() {
   const name = document.getElementById('cf-name').value.trim();
   if (!name) return;
   const data = { id: editingCharId||uid(), role: charRole, tags: [...editingCharTags] };
-  ['name','birth','age','race','mbti','status','family','birthplace','location','firstapp','tomes','appearance','build','height','weight','personality','color']
+  ['name','birth','age','race','mbti','status','family','birthplace','location','firstapp','tomes','appearance','build','height','weight','personality','color','fear','desire','selflie','habits','bio']
     .forEach(k => { data[k] = document.getElementById('cf-'+k)?.value?.trim()||''; });
   if (editingCharId) chars = chars.map(c=>c.id===editingCharId?data:c);
   else chars.push(data);
