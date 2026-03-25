@@ -164,6 +164,42 @@ button { cursor: pointer; }
 /* CONN MODAL */
 #conn-modal-body .f-group { margin-bottom: 12px; }
 
+/* CONN SUBTABS */
+.conn-subtab {
+  background: transparent; border: 1px solid #1e2530; color: #4a5568;
+  padding: 4px 12px; font-size: 12px; font-family: inherit; cursor: pointer;
+  transition: all 0.15s;
+}
+.conn-subtab.active { background: #1a1f2a; border-color: #C4605A; color: #C4605A; }
+.conn-subtab:hover:not(.active) { border-color: #2a3545; color: #8898aa; }
+
+/* CONN FILTER CHIPS */
+.conn-chip {
+  background: transparent; border: 1px solid #1e2530; color: #4a5568;
+  padding: 3px 10px; font-size: 11px; font-family: inherit; cursor: pointer;
+  border-radius: 2px; transition: all 0.12s; white-space: nowrap;
+}
+.conn-chip.active { background: var(--cc)22; border-color: var(--cc); color: var(--cc); }
+.conn-chip:hover:not(.active) { border-color: #3a4555; color: #8898aa; }
+
+/* CONN GROUPS */
+.conn-group-block {
+  margin-bottom: 16px; border: 1px solid #1a1f2a; background: #10131a;
+}
+.conn-group-header {
+  padding: 10px 14px; border-bottom: 1px solid #1a1f2a;
+  display: flex; align-items: center; gap: 10px;
+}
+.conn-group-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.conn-group-title { font-size: 13px; color: #d4cfc8; flex: 1; }
+.conn-group-count { font-size: 11px; color: #3a4555; }
+.conn-group-pairs { padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; }
+.conn-pair {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 12px; color: #8898aa; padding: 5px 8px;
+  background: #0d0f14; border: 1px solid #1a1f2a;
+}
+
 /* DRAG */
 .drag-ghost { opacity: 0.35; pointer-events: none; }
 .drag-over-before { box-shadow: inset 0 3px 0 #C4A35A; }
@@ -294,14 +330,21 @@ button { cursor: pointer; }
 <!-- CONNECTIONS TAB -->
 <div id="tab-conn" class="tab-content" id="connections-tab" style="padding:0">
   <div id="conn-toolbar">
-    <span>Схема связей</span>
-    <button class="btn-red" onclick="openConnModal()" style="font-size:12px;padding:6px 14px">+ Связь</button>
-    <button class="btn-ghost" onclick="resetLayout()" style="font-size:11px;padding:5px 12px">Сбросить позиции</button>
-    <button class="btn-ghost" onclick="openConnDeleteModal()" style="font-size:11px;padding:5px 12px">Удалить связь</button>
-    <button class="btn-ghost" onclick="openConnNotes()" style="font-size:11px;padding:5px 12px">Заметки</button>
-    <span id="conn-count" style="margin-left:auto"></span>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%">
+      <button class="btn-red" onclick="openConnModal()" style="font-size:12px;padding:6px 14px">+ Связь</button>
+      <button class="btn-ghost" onclick="openGroupModal()" style="font-size:11px;padding:5px 12px">+ Группа</button>
+      <button class="btn-ghost" onclick="resetLayout()" style="font-size:11px;padding:5px 12px">Сбросить</button>
+      <button class="btn-ghost" onclick="openConnDeleteModal()" style="font-size:11px;padding:5px 12px">Удалить связь</button>
+      <button class="btn-ghost" onclick="openConnNotes()" style="font-size:11px;padding:5px 12px">Заметки</button>
+      <div style="margin-left:auto;display:flex;gap:4px">
+        <button id="conn-tab-schema" class="conn-subtab active" onclick="setConnView('schema')">Схема</button>
+        <button id="conn-tab-groups" class="conn-subtab" onclick="setConnView('groups')">Группы</button>
+      </div>
+    </div>
+    <div id="conn-filter-row" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 0 2px;width:100%;border-top:1px solid #1a1f2a;margin-top:6px"></div>
   </div>
   <canvas id="conn-canvas"></canvas>
+  <div id="conn-groups-panel" style="display:none;overflow-y:auto;padding:16px 20px 60px"></div>
   <div id="conn-hint">Перетаскивай узлы · Скролл для зума</div>
 </div>
 
@@ -649,9 +692,44 @@ button { cursor: pointer; }
   </div>
 </div>
 
+<!-- GROUP MODAL -->
+<div class="modal-overlay" id="group-modal">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-header">
+      <div class="modal-title" id="group-modal-title">Новая группа</div>
+      <button class="modal-close" onclick="closeModal('group-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="f-group">
+        <label class="f-label">Название группы</label>
+        <input class="f-input" id="gf-name" placeholder="Семья, Поместье, Лаборатория...">
+      </div>
+      <div class="f-group">
+        <label class="f-label">Цвет</label>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px" id="gf-color-presets"></div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input class="f-input" id="gf-color" placeholder="#C4A35A" style="flex:1">
+          <div id="gf-color-preview" style="width:32px;height:32px;border:1px solid #1e2530;flex-shrink:0"></div>
+        </div>
+      </div>
+      <div class="f-group">
+        <label class="f-label">Участники</label>
+        <div id="gf-members" style="display:flex;flex-wrap:wrap;gap:6px;min-height:32px"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-danger" id="group-delete-btn" onclick="deleteGroup()" style="display:none">Удалить группу</button>
+      <div style="display:flex;gap:8px;margin-left:auto">
+        <button class="btn-ghost" onclick="closeModal('group-modal')">Отмена</button>
+        <button class="btn-gold" onclick="saveGroup()">Сохранить</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
 // ── DATA ──────────────────────────────────────────────
-const SK = { chars: 'bible-chars', locs: 'bible-locs', bible: 'bible-sections', conns: 'bible-conns', nodes: 'bible-nodes', tags: 'bible-tags' };
+const SK = { chars: 'bible-chars', locs: 'bible-locs', bible: 'bible-sections', conns: 'bible-conns', nodes: 'bible-nodes', tags: 'bible-tags', groups: 'bible-groups' };
 
 // ── INDEXEDDB (images) ────────────────────────────────
 let _idb = null;
@@ -708,7 +786,7 @@ function compressImage(file, maxSize = 700) {
 // pending image blobs before save
 let pendingCharImg = null; // { blob } or null
 let pendingLocImg  = null;
-let chars = [], locs = [], bibleSecs = [], conns = [], nodePos = {}, tags = [];
+let chars = [], locs = [], bibleSecs = [], conns = [], nodePos = {}, tags = [], groups = [];
 
 function loadAll() {
   try { chars      = JSON.parse(localStorage.getItem(SK.chars))   || []; } catch { chars = []; }
@@ -717,6 +795,7 @@ function loadAll() {
   try { conns      = JSON.parse(localStorage.getItem(SK.conns))   || []; } catch { conns = []; }
   try { nodePos    = JSON.parse(localStorage.getItem(SK.nodes))   || {}; } catch { nodePos = {}; }
   try { tags       = JSON.parse(localStorage.getItem(SK.tags))    || []; } catch { tags = []; }
+  try { groups     = JSON.parse(localStorage.getItem(SK.groups))  || []; } catch { groups = []; }
 }
 function saveData(key, data) { try { localStorage.setItem(key, JSON.stringify(data)); } catch {} }
 
@@ -738,7 +817,7 @@ function switchTab(t) {
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab===t));
   document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
   document.getElementById('tab-'+t).classList.add('active');
-  if (t==='conn') { setTimeout(initCanvas, 50); }
+  if (t==='conn') { setTimeout(() => { renderConnFilters(); if(connView==='groups') renderConnGroups(); else initCanvas(); }, 50); }
 }
 
 // ── MODAL ─────────────────────────────────────────────
@@ -853,7 +932,6 @@ function openCharView(id) {
     </div>
     ${c.appearance||c.build||c.height||c.weight ? `<div style="margin-top:14px;padding-top:14px;border-top:1px solid #1a1f2a"><div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#3a4555;margin-bottom:10px">Внешность</div>${row('Описание',c.appearance)}${row('Параметры',[c.build,c.height?c.height+' см':'',c.weight?c.weight+' кг':''].filter(Boolean).join(' · '))}</div>` : ''}
     ${c.personality ? `<div style="margin-top:14px;padding-top:14px;border-top:1px solid #1a1f2a"><div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#3a4555;margin-bottom:10px">Психология</div>${row('Характер',c.personality)}</div>` : ''}
-    ${(c.fear||c.desire||c.selflie||c.habits||c.bio) ? `<div style="margin-top:14px;padding-top:14px;border-top:1px solid #1a1f2a"><div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#3a4555;margin-bottom:10px">Нарратив</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:0 20px">${row('Основной страх',c.fear)}${row('Основное желание',c.desire)}</div>${row('Самообман',c.selflie)}${row('Привычки и жесты',c.habits)}${row('Биография',c.bio)}</div>` : ''}
     ${c.fear||c.desire||c.selflie||c.habits||c.bio ? `<div style="margin-top:14px;padding-top:14px;border-top:1px solid #1a1f2a"><div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#3a4555;margin-bottom:10px">Нарратив</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 20px">
         ${row('Основной страх', c.fear)}
@@ -1348,6 +1426,8 @@ let canvas, ctx, canvasW, canvasH;
 let scale = 1, offsetX = 0, offsetY = 0;
 let dragging = null, dragOffX = 0, dragOffY = 0;
 let isPanning = false, panStartX = 0, panStartY = 0;
+let connFilter = null; // null = all, string = active type
+let connView = 'schema'; // 'schema' | 'groups'
 
 // ── CANVAS AVATAR CACHE ───────────────────────────────
 var canvasImgCache = {}; // id → HTMLImageElement | 'loading' | null
@@ -1375,6 +1455,184 @@ function loadCanvasAvatars(callback) {
 
 function invalidateCanvasCache() { canvasImgCache = {}; }
 
+function setConnView(v) {
+  connView = v;
+  document.getElementById('conn-tab-schema').classList.toggle('active', v === 'schema');
+  document.getElementById('conn-tab-groups').classList.toggle('active', v === 'groups');
+  const canvasEl = document.getElementById('conn-canvas');
+  const hint = document.getElementById('conn-hint');
+  const groupsEl = document.getElementById('conn-groups-panel');
+  if (v === 'schema') {
+    canvasEl.style.display = 'block';
+    hint.style.display = '';
+    groupsEl.style.display = 'none';
+    renderConnFilters();
+    initCanvas();
+  } else {
+    canvasEl.style.display = 'none';
+    hint.style.display = 'none';
+    groupsEl.style.display = 'block';
+    renderConnGroups();
+  }
+}
+
+function renderConnFilters() {
+  const row = document.getElementById('conn-filter-row');
+  if (!row) return;
+  const all = connFilter === null;
+  const chips = [`<button class="conn-chip ${all?'active':''}" style="--cc:#5A6878" onclick="setConnFilter(null)">Все</button>`];
+  groups.forEach(g => {
+    const active = connFilter === g.id;
+    chips.push(`<button class="conn-chip ${active?'active':''}" style="--cc:${g.color}" onclick="setConnFilter('${g.id}')">
+      <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${g.color};margin-right:5px;vertical-align:middle"></span>${g.name}
+    </button>`);
+  });
+  if (!groups.length) {
+    chips.push(`<span style="font-size:11px;color:#2a3545;font-style:italic">Создай группы кнопкой «+ Группа»</span>`);
+  }
+  row.innerHTML = chips.join('');
+}
+
+function setConnFilter(groupId) {
+  connFilter = groupId;
+  renderConnFilters();
+  drawCanvas();
+}
+
+function renderConnGroups() {
+  const el = document.getElementById('conn-groups-panel');
+  if (!el) return;
+  if (!groups.length) {
+    el.innerHTML = `<div style="color:#3a4555;padding:40px 0;text-align:center;font-size:14px">Групп пока нет — создай через «+ Группа»</div>`;
+    return;
+  }
+  el.innerHTML = groups.map(g => {
+    const members = (g.members || []).map(id => chars.find(c => c.id === id)).filter(Boolean);
+    const memberIds = new Set(g.members || []);
+    // connections where BOTH endpoints are in this group
+    const innerConns = conns.filter(c => memberIds.has(c.a) && memberIds.has(c.b));
+
+    const membersHtml = members.length
+      ? `<div style="display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px;border-bottom:1px solid #1a1f2a">${
+          members.map(c => {
+            const col = c.color || getRole(c.role).color;
+            return `<span style="font-size:11px;padding:3px 10px;background:${col}18;border:1px solid ${col}44;color:${col};cursor:pointer" onclick="closeModal&&0;openCharView('${c.id}')">${c.name}</span>`;
+          }).join('')
+        }</div>`
+      : `<div style="padding:10px 14px;border-bottom:1px solid #1a1f2a;font-size:12px;color:#3a4555;font-style:italic">Участников нет</div>`;
+
+    const connsHtml = innerConns.length
+      ? `<div style="display:flex;flex-direction:column;gap:4px;padding:10px 14px">${
+          innerConns.map(conn => {
+            const ca = chars.find(x => x.id === conn.a);
+            const cb = chars.find(x => x.id === conn.b);
+            const col = conn.color || '#5A6878';
+            return `<div style="display:flex;align-items:center;gap:7px;font-size:12px;padding:4px 6px;background:#0d0f14;border:1px solid #1a1f2a">
+              <span style="color:${ca?.color||getRole(ca?.role).color}">${ca?.name||'?'}</span>
+              <span style="color:${col};opacity:0.5;font-size:10px">→</span>
+              <span style="color:${cb?.color||getRole(cb?.role).color}">${cb?.name||'?'}</span>
+              ${conn.type?`<span style="margin-left:4px;font-size:10px;color:${col};opacity:0.7;border:1px solid ${col}44;padding:1px 6px">${conn.type}</span>`:''}
+            </div>`;
+          }).join('')
+        }</div>`
+      : `<div style="padding:10px 14px;font-size:12px;color:#3a4555;font-style:italic">Связей внутри группы нет</div>`;
+
+    return `<div class="conn-group-block">
+      <div class="conn-group-header" style="cursor:pointer" onclick="openGroupModal('${g.id}')">
+        <div class="conn-group-dot" style="background:${g.color}"></div>
+        <div class="conn-group-title">${g.name}</div>
+        <div class="conn-group-count">${members.length} уч. · ${innerConns.length} св.</div>
+        <span style="font-size:11px;color:#3a4555;margin-left:8px">редактировать</span>
+      </div>
+      ${membersHtml}
+      ${connsHtml}
+    </div>`;
+  }).join('');
+}
+
+// ── GROUP MODAL ───────────────────────────────────────
+let editingGroupId = null;
+let editingGroupMembers = [];
+
+function openGroupModal(id) {
+  editingGroupId = id || null;
+  const g = id ? groups.find(x => x.id === id) : null;
+  document.getElementById('group-modal-title').textContent = g ? 'Редактировать группу' : 'Новая группа';
+  document.getElementById('group-delete-btn').style.display = g ? 'block' : 'none';
+  document.getElementById('gf-name').value = g?.name || '';
+  const col = g?.color || '#C4A35A';
+  document.getElementById('gf-color').value = col;
+  document.getElementById('gf-color-preview').style.background = col;
+  editingGroupMembers = g ? [...(g.members || [])] : [];
+
+  // color presets
+  document.getElementById('gf-color-presets').innerHTML = COLORS.map(c =>
+    `<button onclick="setGroupColor('${c}')" style="width:22px;height:22px;background:${c};border:none;cursor:pointer;opacity:0.85;border-radius:2px"></button>`
+  ).join('');
+
+  renderGroupMemberPicker();
+  document.getElementById('group-modal').classList.add('active');
+}
+
+function setGroupColor(c) {
+  document.getElementById('gf-color').value = c;
+  document.getElementById('gf-color-preview').style.background = c;
+}
+
+document.addEventListener('input', e => {
+  if (e.target.id === 'gf-color') document.getElementById('gf-color-preview').style.background = e.target.value;
+});
+
+function renderGroupMemberPicker() {
+  const el = document.getElementById('gf-members');
+  if (!chars.length) { el.innerHTML = `<span style="font-size:12px;color:#3a4555;font-style:italic">Персонажей нет</span>`; return; }
+  el.innerHTML = chars.map(c => {
+    const on = editingGroupMembers.includes(c.id);
+    const col = c.color || getRole(c.role).color;
+    return `<button onclick="toggleGroupMember('${c.id}')" style="
+      font-size:11px;padding:3px 10px;cursor:pointer;font-family:inherit;
+      background:${on ? col+'22' : 'transparent'};
+      border:1px solid ${on ? col : col+'44'};
+      color:${on ? col : col+'77'};
+      border-radius:2px;transition:all 0.12s;
+    ">${c.name}</button>`;
+  }).join('');
+}
+
+function toggleGroupMember(id) {
+  if (editingGroupMembers.includes(id)) editingGroupMembers = editingGroupMembers.filter(x => x !== id);
+  else editingGroupMembers.push(id);
+  renderGroupMemberPicker();
+}
+
+function saveGroup() {
+  const name = document.getElementById('gf-name').value.trim();
+  if (!name) return;
+  const data = {
+    id: editingGroupId || uid(),
+    name,
+    color: document.getElementById('gf-color').value.trim() || '#C4A35A',
+    members: [...editingGroupMembers]
+  };
+  if (editingGroupId) groups = groups.map(g => g.id === editingGroupId ? data : g);
+  else groups.push(data);
+  saveData(SK.groups, groups);
+  closeModal('group-modal');
+  renderConnFilters();
+  if (connView === 'groups') renderConnGroups();
+  else drawCanvas();
+}
+
+function deleteGroup() {
+  groups = groups.filter(g => g.id !== editingGroupId);
+  if (connFilter === editingGroupId) connFilter = null;
+  saveData(SK.groups, groups);
+  closeModal('group-modal');
+  renderConnFilters();
+  if (connView === 'groups') renderConnGroups();
+  else drawCanvas();
+}
+
 var canvasEventsInit = false;
 function initCanvas() {
   canvas = document.getElementById('conn-canvas');
@@ -1388,7 +1646,7 @@ function initCanvas() {
   canvas.style.height = canvasH + 'px';
   ensureNodePositions();
   loadCanvasAvatars(function() { drawCanvas(); });
-  document.getElementById('conn-count').textContent = `${chars.length} персонажей · ${conns.length} связей`;
+  renderConnFilters();
   if (!canvasEventsInit) { canvasEventsInit = true; initCanvasEvents(); }
 }
 
@@ -1431,6 +1689,12 @@ function drawCanvas() {
     const lineColor = conn.color || '#2a3545';
     const rb = (b.role==='main' ? 24 : b.role==='secondary' ? 18 : 13) * scale;
 
+    const matchesFilter = !connFilter || (() => {
+      const g = groups.find(x => x.id === connFilter);
+      return g && g.members.includes(conn.a) && g.members.includes(conn.b);
+    })();
+    const baseAlpha = matchesFilter ? 1 : 0.12;
+
     // Check if reverse connection exists → offset both
     const hasReverse = conns.some(c => c.id !== conn.id && c.a === conn.b && c.b === conn.a);
     const dx = pb.x - pa.x, dy = pb.y - pa.y;
@@ -1448,7 +1712,7 @@ function drawCanvas() {
     ctx.lineTo(ex, ey);
     ctx.strokeStyle = lineColor;
     ctx.lineWidth = 1.8;
-    ctx.globalAlpha = 0.75;
+    ctx.globalAlpha = 0.75 * baseAlpha;
     ctx.stroke();
     ctx.globalAlpha = 1;
 
@@ -1461,12 +1725,12 @@ function drawCanvas() {
     ctx.lineTo(ex - aSize*Math.cos(angle+0.42), ey - aSize*Math.sin(angle+0.42));
     ctx.closePath();
     ctx.fillStyle = lineColor;
-    ctx.globalAlpha = 0.85;
+    ctx.globalAlpha = 0.85 * baseAlpha;
     ctx.fill();
     ctx.globalAlpha = 1;
 
     // Label
-    if (conn.type) {
+    if (conn.type && matchesFilter) {
       const mx = (sx+ex)/2, my = (sy+ey)/2;
       ctx.font = `${11*scale}px Georgia`;
       ctx.fillStyle = lineColor;
@@ -1475,6 +1739,11 @@ function drawCanvas() {
     }
   });
 
+  // Build active node set when group filter is on
+  const activeNodeIds = connFilter
+    ? new Set(groups.find(g => g.id === connFilter)?.members || [])
+    : null;
+
   // Draw nodes
   chars.forEach(c => {
     if (!nodePos[c.id]) return;
@@ -1482,10 +1751,12 @@ function drawCanvas() {
     const role = getRole(c.role);
     const color = c.color || role.color;
     const r = (c.role==='main' ? 24 : c.role==='secondary' ? 18 : 13) * scale;
+    const nodeAlpha = activeNodeIds ? (activeNodeIds.has(c.id) ? 1 : 0.15) : 1;
 
     const grad = ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,r*2);
     grad.addColorStop(0, color+'22');
     grad.addColorStop(1, 'transparent');
+    ctx.globalAlpha = nodeAlpha;
     ctx.beginPath(); ctx.arc(p.x,p.y,r*2,0,Math.PI*2);
     ctx.fillStyle = grad; ctx.fill();
 
@@ -1513,6 +1784,7 @@ function drawCanvas() {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     ctx.fillText(c.name||'', p.x, p.y + r + 14*scale);
+    ctx.globalAlpha = 1;
   });
 }
 
@@ -1565,7 +1837,11 @@ function initCanvasEvents() {
   canvas.addEventListener('touchend',e=>{if(touchNode)saveData(SK.nodes,nodePos);touchNode=null;});
 }
 
-function updateConnCanvas() { if(document.getElementById('tab-conn').classList.contains('active')) initCanvas(); }
+function updateConnCanvas() {
+  if (!document.getElementById('tab-conn').classList.contains('active')) return;
+  if (connView === 'groups') renderConnGroups();
+  else initCanvas();
+}
 
 // ── CONNECTIONS DATA ──────────────────────────────────
 function populateConnSelect(selId, exclude) {
